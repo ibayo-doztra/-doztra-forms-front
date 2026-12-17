@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # Les montées de version majeures se font à la main, ticket dédié.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # Alignées sur doztra-forms-api (client Tuyau) : montées à la main, dans les deux dépôts.
+      - dependency-name: "@tuyau/core"
+      - dependency-name: "@adonisjs/http-server"
+    groups:
+      tanstack:
+        patterns: ["@tanstack/*"]
+      radix:
+        patterns: ["@radix-ui/*"]
+      tiptap:
+        patterns: ["@tiptap/*"]
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    target-branch: develop
+    schedule:
+      interval: weekly
