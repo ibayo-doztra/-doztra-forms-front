@@ -1,0 +1,22 @@
+# Installation commune à tous les jobs : pnpm (version du champ packageManager), Node, dépendances.
+name: Préparer le frontend
+description: Installe pnpm, Node et les dépendances (lockfile figé)
+inputs:
+  working-directory:
+    description: Dossier du frontend
+    default: .
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+      with:
+        package_json_file: ${{ inputs.working-directory }}/package.json
+    - uses: actions/setup-node@v7
+      with:
+        node-version: "24"
+        cache: pnpm
+        cache-dependency-path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+    - name: Dépendances
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: pnpm install --frozen-lockfile
