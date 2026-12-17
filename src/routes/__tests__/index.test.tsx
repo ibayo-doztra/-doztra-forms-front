@@ -7,17 +7,10 @@ describe("route /", () => {
     expect(typeof Route.options.component).toBe("function");
   });
 
-  it("redirige vers /dashboard via beforeLoad", () => {
-    expect(Route.options.beforeLoad).toBeDefined();
-    let thrown: unknown;
-    try {
-      // @ts-expect-error - on n'a pas besoin du contexte complet pour ce test
-      Route.options.beforeLoad!({});
-    } catch (e) {
-      thrown = e;
-    }
-    expect(thrown).toBeDefined();
-    // L'objet jeté par redirect() de TanStack contient les options de redirection
-    expect(JSON.stringify(thrown)).toContain("/dashboard");
+  // La redirection d'un utilisateur connecté vers /dashboard se fait dans le navigateur
+  // (useAuth, GET /account/profile) : le rendu serveur n'a pas la session. Elle est couverte
+  // par les tests de session (src/lib/api/__tests__/use-auth.test.ts) et par l'e2e.
+  it("n'a pas de garde serveur : la page d'accueil reste publique au rendu serveur", () => {
+    expect(Route.options.beforeLoad).toBeUndefined();
   });
 });

@@ -20,6 +20,8 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": false,
     "noEmit": true,
+    // Requis par les types du registre de l'API (modèles Lucid à décorateurs), cf. E0-07.
+    "experimentalDecorators": true,
 
     /* Linting */
     "skipLibCheck": true,
