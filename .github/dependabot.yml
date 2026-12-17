@@ -13,6 +13,10 @@ updates:
       # Alignées sur doztra-forms-api (client Tuyau) : montées à la main, dans les deux dépôts.
       - dependency-name: "@tuyau/core"
       - dependency-name: "@adonisjs/http-server"
+      # Figés pendant la migration vers l'API (skill frontend-api-migration) : retirer après E6-10.
+      - dependency-name: "@tanstack/react-start"
+      - dependency-name: "@tanstack/react-router"
+      - dependency-name: "@tanstack/router-plugin"
     groups:
       tanstack:
         patterns: ["@tanstack/*"]
