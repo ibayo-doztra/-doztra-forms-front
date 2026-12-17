@@ -20,10 +20,14 @@ concurrency:
 permissions:
   contents: read
 
+# Le frontend est récupéré dans doztra-forms/, à côté de l'API (voir .github/actions/setup).
+defaults:
+  run:
+    working-directory: doztra-forms
+
 env:
   TZ: UTC
-  # Dépôt et branche de l'API pour les tests de bout en bout.
-  API_REPOSITORY: ibayo-doztra/doztra-forms-api
+  # Branche de doztra-forms-api récupérée à côté du frontend (types Tuyau, serveur e2e).
   API_REF: ${{ inputs.api_ref || 'develop' }}
 
 jobs:
@@ -32,6 +36,9 @@ jobs:
     name: branch-policy
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
     steps:
       - name: Vérifier la branche source
         env:
@@ -51,7 +58,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
+        with:
+          path: doztra-forms
+      - uses: ./doztra-forms/.github/actions/setup
+        with:
+          api-ref: ${{ env.API_REF }}
       - run: pnpm lint
       - name: Vérifier le formatage
         run: pnpm format:check
@@ -61,7 +72,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
+        with:
+          path: doztra-forms
+      - uses: ./doztra-forms/.github/actions/setup
+        with:
+          api-ref: ${{ env.API_REF }}
       - run: pnpm typecheck
 
   tests:
@@ -69,7 +84,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup
+        with:
+          path: doztra-forms
+      - uses: ./doztra-forms/.github/actions/setup
+        with:
+          api-ref: ${{ env.API_REF }}
       - name: Tests unitaires et de composants (Vitest)
         run: pnpm test
 
@@ -99,21 +118,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: doztra-forms
-      - uses: actions/checkout@v7
+      - uses: ./doztra-forms/.github/actions/setup
         with:
-          repository: ${{ env.API_REPOSITORY }}
-          ref: ${{ env.API_REF }}
-          path: doztra-forms-api
-
-      # --- API -----------------------------------------------------------------------------
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: doztra-forms-api/package-lock.json
-      - name: Dépendances de l'API
-        working-directory: doztra-forms-api
-        run: npm ci
+          api-ref: ${{ env.API_REF }}
       - name: Démarrer l'API
         working-directory: doztra-forms-api
         env:
@@ -142,14 +149,9 @@ jobs:
           cat "$RUNNER_TEMP/api.log"; exit 1
 
       # --- Site ------------------------------------------------------------------------------
-      - uses: ./doztra-forms/.github/actions/setup
-        with:
-          working-directory: doztra-forms
       - name: Build de production du site
-        working-directory: doztra-forms
         run: pnpm build
       - name: Démarrer le site et le relais
-        working-directory: doztra-forms
         run: |
           PORT=3000 HOST=127.0.0.1 nohup node .output/server/index.mjs > "$RUNNER_TEMP/web.log" 2>&1 &
           RELAY_PORT=8080 nohup node e2e/relay.mjs > "$RUNNER_TEMP/relay.log" 2>&1 &
@@ -159,16 +161,15 @@ jobs:
           done
           cat "$RUNNER_TEMP/web.log" "$RUNNER_TEMP/relay.log"; exit 1
       - name: Navigateur Playwright
-        working-directory: doztra-forms
         run: pnpm exec playwright install --with-deps chromium
       - name: Tests de bout en bout (Playwright)
-        working-directory: doztra-forms
         env:
           CI: "true"
           E2E_BASE_URL: ${{ env.SITE_URL }}
         run: pnpm test:e2e
       - name: Journaux des serveurs
         if: always()
+        working-directory: .
         run: cat "$RUNNER_TEMP"/api.log "$RUNNER_TEMP"/web.log "$RUNNER_TEMP"/relay.log 2>/dev/null || true
       - name: Rapport Playwright
         if: failure()
@@ -180,14 +181,22 @@ jobs:
             doztra-forms/test-results
           retention-days: 7
 
+  # Pas d'installation : l'audit lit le lockfile, gitleaks l'historique git, le contrôle des
+  # règles est un script Node sans dépendance. Dépôt récupéré à la racine pour gitleaks.
   security:
     name: security
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: ./.github/actions/setup
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
       - name: Audit des dépendances de production (échec sur high/critical)
         run: pnpm audit --prod --audit-level high
       - name: Recherche de secrets (gitleaks)
@@ -195,12 +204,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Règles du CLAUDE.md (Supabase/Lovable, jetons, HTML assaini)
-        run: pnpm security:check
+        run: node scripts/check-security.mjs
 
   dependency-review:
     name: dependency-review
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
     steps:
       - uses: actions/checkout@v7
       - uses: actions/dependency-review-action@v5

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -21,7 +21,7 @@ import {
 import { DoztraLogo } from "@/components/layout/DoztraLogo";
 import { FieldRenderer } from "@/components/public-form/FieldRenderer";
 import { FIELD_TYPE_META, isFieldVisible } from "@/lib/field-types";
-import { supabase } from "@/integrations/supabase/client";
+import { ensureUser } from "@/lib/api/use-auth";
 import { createFormFromTemplate } from "@/lib/forms.functions";
 import { getTemplate, type FormTemplate } from "@/lib/form-templates";
 
@@ -121,6 +121,7 @@ function ExampleDetailPage() {
   const { template } = Route.useLoaderData() as { template: FormTemplate };
   const Icon = ICONS[template.iconName];
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const createFn = useServerFn(createFormFromTemplate);
   const [navigating, setNavigating] = useState(false);
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -143,8 +144,8 @@ function ExampleDetailPage() {
   });
 
   async function handleUse() {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
+    const user = await ensureUser(queryClient).catch(() => null);
+    if (!user) {
       setNavigating(true);
       navigate({ to: "/auth" }).catch(() => setNavigating(false));
       return;

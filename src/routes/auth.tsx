@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { motion, useReducedMotion, type Transition } from "motion/react";
 import { Eye, EyeOff } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@/lib/api/client";
+import { GOOGLE_REDIRECT_PATH, login, signup } from "@/lib/api/auth";
+import { setSignedIn } from "@/lib/api/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -138,42 +140,22 @@ function GoogleIcon() {
   );
 }
 
-/** A thrown fetch failure (offline, blocked request) never has a readable message. */
-function networkErrorMessage(err: unknown) {
-  const raw = err instanceof Error ? err.message : String(err ?? "");
-  if (/failed to fetch|networkerror|load failed|fetch/i.test(raw)) {
-    return "Connexion au serveur impossible. Vérifiez votre connexion internet et réessayez.";
-  }
-  return "Une erreur est survenue. Veuillez réessayer.";
-}
+const NETWORK_MESSAGE =
+  "Connexion au serveur impossible. Vérifiez votre connexion internet et réessayez.";
+const GENERIC_MESSAGE = "Une erreur est survenue. Veuillez réessayer.";
 
-/** Map Supabase auth errors to clear French messages. */
-function authErrorMessage(error: { message?: string; code?: string; status?: number }) {
-  const code = error.code ?? "";
-  const msg = error.message ?? "";
-  if (code === "weak_password" || /weak|pwned/i.test(msg)) {
-    return "Ce mot de passe est trop courant ou trop faible. Choisissez-en un autre.";
-  }
-  if (code === "user_already_exists" || /already registered|already exists/i.test(msg)) {
-    return "Un compte existe déjà avec cet email. Connectez-vous.";
-  }
-  if (code === "invalid_credentials" || /invalid login credentials/i.test(msg)) {
-    return "Email ou mot de passe incorrect.";
-  }
-  if (code === "email_not_confirmed" || /email not confirmed/i.test(msg)) {
-    return "Votre adresse email n'est pas encore confirmée. Consultez votre boîte mail.";
-  }
-  if (code === "validation_failed" || /invalid.*email/i.test(msg)) {
-    return "Adresse email invalide.";
-  }
-  if (code === "over_email_send_rate_limit" || /rate limit|too many/i.test(msg)) {
+/**
+ * Message affiché pour une erreur d'authentification. L'API renvoie déjà des messages
+ * français (identifiants incorrects, email déjà utilisé, email non confirmé, validation) ;
+ * seuls le réseau et la limite de débit ont un libellé propre à cette page.
+ */
+function authErrorMessage(error: unknown) {
+  if (!(error instanceof ApiError)) return GENERIC_MESSAGE;
+  if (error.status === 0) return NETWORK_MESSAGE;
+  if (error.status === 429) {
     return "Trop de tentatives. Patientez quelques minutes avant de réessayer.";
   }
-  if (code === "signup_disabled") {
-    return "Les inscriptions sont temporairement désactivées.";
-  }
-  if (/failed to fetch|network/i.test(msg)) return networkErrorMessage(msg);
-  return msg || "Une erreur est survenue. Veuillez réessayer.";
+  return error.message || GENERIC_MESSAGE;
 }
 
 export const Route = createFileRoute("/auth")({
@@ -203,44 +185,39 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [fullName, setFullName] = useState("");
 
+  // Retour de Google refusé : l'API renvoie sur /auth?error=…
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("error")) {
+      toast.error("Échec de la connexion Google");
+    }
+  }, []);
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) return toast.error(authErrorMessage(error));
+      const user = await login({ email, password });
+      setSignedIn(queryClient, user);
       toast.success("Bienvenue !");
       navigate({ to: "/dashboard" });
     } catch (err) {
-      toast.error(networkErrorMessage(err));
+      toast.error(authErrorMessage(err));
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleGoogle() {
+  function handleGoogle() {
     setLoading(true);
-    try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
-      });
-      if (result.error) {
-        setLoading(false);
-        return toast.error(result.error.message ?? "Échec de la connexion Google");
-      }
-      if (result.redirected) return;
-      toast.success("Bienvenue !");
-      navigate({ to: "/dashboard" });
-    } catch (err) {
-      setLoading(false);
-      toast.error(networkErrorMessage(err));
-    }
+    // L'API ouvre la session puis renvoie sur /dashboard (ou /auth?error=… en cas de refus).
+    window.location.href = GOOGLE_REDIRECT_PATH;
   }
 
   async function handleSignup(e: React.FormEvent) {
@@ -253,36 +230,20 @@ function AuthPage() {
     }
     setLoading(true);
     try {
-      const { data, error } = await supabase.auth.signUp({
+      await signup({
+        fullName: fullName.trim() || null,
         email,
         password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth`,
-          data: { full_name: fullName },
-        },
+        passwordConfirmation: confirmPassword,
       });
-      if (error) return toast.error(authErrorMessage(error));
-
-      // An existing (already registered) email comes back with an empty identities array.
-      if (data.user && (data.user.identities?.length ?? 0) === 0) {
-        return toast.error("Un compte existe déjà avec cet email. Connectez-vous.");
-      }
-
       setPassword("");
       setConfirmPassword("");
-
-      if (!data.session) {
-        // Email confirmation is required: no session yet, stay on this page.
-        toast.success(
-          "Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.",
-        );
-        return;
-      }
-
-      toast.success("Compte créé. Vous êtes connecté.");
-      navigate({ to: "/dashboard" });
+      // Confirmation d'email obligatoire : pas de session, on reste sur cette page.
+      toast.success(
+        "Compte créé. Vérifiez votre boîte mail pour confirmer votre adresse, puis connectez-vous.",
+      );
     } catch (err) {
-      toast.error(networkErrorMessage(err));
+      toast.error(authErrorMessage(err));
     } finally {
       setLoading(false);
     }

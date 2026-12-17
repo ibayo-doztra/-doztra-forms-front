@@ -15,10 +15,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { DoztraLogo } from "./DoztraLogo";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
 import { createForm } from "@/lib/forms.functions";
 import { getBackofficeContext } from "@/lib/backoffice.functions";
 import { toast } from "sonner";
+import { signOut, useAuth } from "@/lib/api/use-auth";
 
 const COLLAPSE_KEY = "doztra:sidebar:collapsed";
 
@@ -69,35 +69,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   async function handleSignOut() {
     await queryClient.cancelQueries();
-    queryClient.clear();
     try {
-      await supabase.auth.signOut({ scope: "global" });
+      await signOut(queryClient);
     } catch {
-      /* noop */
+      /* la session est de toute façon oubliée côté navigateur */
     }
-    try {
-      // Purge any residual Supabase tokens from storage
-      for (const storage of [window.localStorage, window.sessionStorage]) {
-        const keys: string[] = [];
-        for (let i = 0; i < storage.length; i++) {
-          const k = storage.key(i);
-          if (k && (k.startsWith("sb-") || k.includes("supabase"))) keys.push(k);
-        }
-        keys.forEach((k) => storage.removeItem(k));
-      }
-      // Expire any sb-* cookies on current host
-      document.cookie.split(";").forEach((c) => {
-        const name = c.split("=")[0]?.trim();
-        if (!name) return;
-        if (name.startsWith("sb-") || name.includes("supabase")) {
-          document.cookie = `${name}=; Max-Age=0; path=/`;
-          document.cookie = `${name}=; Max-Age=0; path=/; domain=${window.location.hostname}`;
-        }
-      });
-    } catch {
-      /* noop */
-    }
-    setHasSession(false);
     navigate({ to: "/", replace: true });
   }
 
@@ -107,20 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   ] as const;
 
   const ctxFn = useServerFn(getBackofficeContext);
-  const [hasSession, setHasSession] = useState(false);
-  useEffect(() => {
-    let mounted = true;
-    supabase.auth.getSession().then(({ data }) => {
-      if (mounted) setHasSession(!!data.session);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
-      setHasSession(!!session);
-    });
-    return () => {
-      mounted = false;
-      sub.subscription.unsubscribe();
-    };
-  }, []);
+  const { isAuthenticated: hasSession } = useAuth();
   const { data: backofficeCtx } = useQuery({
     queryKey: ["backoffice-context"],
     queryFn: () => ctxFn({}),
