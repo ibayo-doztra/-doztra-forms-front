@@ -1,27 +1,23 @@
-import { useEffect, useRef, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useRef, useState } from "react";
 import { useBuilderStore } from "@/stores/builder-store";
 import { Button } from "@/components/ui/button";
 import { Image as ImageIcon, Upload, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { getClientAppEnv } from "@/lib/app-env";
+import { removeBranding, uploadBranding } from "@/lib/api/branding";
+import { useAuth } from "@/lib/api/use-auth";
 
-const BUCKET = "form-branding";
 const ACCEPT = "image/png,image/jpeg,image/webp,image/svg+xml";
-// 10 years signed URL — owner-managed, RLS protected
-const SIGN_TTL = 60 * 60 * 24 * 365 * 10;
 
 type Kind = "logo" | "background";
 
 interface SlotProps {
   kind: Kind;
   formId: string;
-  userId: string;
   currentUrl?: string | null;
   currentPath?: string | null;
 }
 
-function Slot({ kind, formId, userId, currentUrl, currentPath }: SlotProps) {
+function Slot({ kind, formId, currentUrl }: SlotProps) {
   const { setBranding } = useBuilderStore();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -42,31 +38,12 @@ function Slot({ kind, formId, userId, currentUrl, currentPath }: SlotProps) {
     }
     setBusy(true);
     try {
-      const ext = (file.name.split(".").pop() || "bin").toLowerCase().slice(0, 5);
-      // First folder MUST be the user id: storage RLS checks foldername(name)[1] = auth.uid()
-      const path = `${userId}/${getClientAppEnv()}/${formId}/${kind}-${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from(BUCKET)
-        .upload(path, file, { upsert: true, contentType: file.type });
-      if (upErr) throw upErr;
-
-      // Best-effort cleanup of previous file
-      if (currentPath && currentPath !== path) {
-        await supabase.storage
-          .from(BUCKET)
-          .remove([currentPath])
-          .catch(() => {});
-      }
-
-      const { data: signed, error: sErr } = await supabase.storage
-        .from(BUCKET)
-        .createSignedUrl(path, SIGN_TTL);
-      if (sErr || !signed) throw sErr ?? new Error("URL signée indisponible");
-
+      // L'API range le fichier, remplace l'ancien et renvoie l'URL d'affichage.
+      const uploaded = await uploadBranding(formId, kind, file);
       setBranding(
         isLogo
-          ? { logoUrl: signed.signedUrl, logoPath: path }
-          : { backgroundUrl: signed.signedUrl, backgroundPath: path },
+          ? { logoUrl: uploaded.url, logoPath: uploaded.path }
+          : { backgroundUrl: uploaded.url, backgroundPath: uploaded.path },
       );
       toast.success(`${label} mis à jour`);
     } catch (e) {
@@ -80,16 +57,13 @@ function Slot({ kind, formId, userId, currentUrl, currentPath }: SlotProps) {
   async function onRemove() {
     setBusy(true);
     try {
-      if (currentPath) {
-        await supabase.storage
-          .from(BUCKET)
-          .remove([currentPath])
-          .catch(() => {});
-      }
+      await removeBranding(formId, kind);
       setBranding(
         isLogo ? { logoUrl: null, logoPath: null } : { backgroundUrl: null, backgroundPath: null },
       );
       toast.success(`${label} supprimé`);
+    } catch (e) {
+      toast.error((e as Error).message ?? "Échec de la suppression");
     } finally {
       setBusy(false);
     }
@@ -167,11 +141,7 @@ interface BrandingCardProps {
 export function BrandingCard({ formId }: BrandingCardProps) {
   const { schema } = useBuilderStore();
   const branding = schema.branding ?? {};
-  const [userId, setUserId] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id ?? null));
-  }, []);
+  const { user } = useAuth();
 
   return (
     <div className="bg-white border border-border rounded-xl shadow-md p-6">
@@ -183,21 +153,19 @@ export function BrandingCard({ formId }: BrandingCardProps) {
           </p>
         </div>
       </div>
-      {!userId ? (
+      {!user ? (
         <p className="text-xs text-foreground/40">Chargement…</p>
       ) : (
         <div className="flex flex-col sm:flex-row gap-6">
           <Slot
             kind="logo"
             formId={formId}
-            userId={userId}
             currentUrl={branding.logoUrl}
             currentPath={branding.logoPath}
           />
           <Slot
             kind="background"
             formId={formId}
-            userId={userId}
             currentUrl={branding.backgroundUrl}
             currentPath={branding.backgroundPath}
           />
