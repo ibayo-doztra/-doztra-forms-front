@@ -32,7 +32,11 @@ Release : PR `develop → main` intitulée `Release AAAA-MM-JJ`, fusionnée par 
 | `codeql`            | codeql.yml  | Analyse statique `security-extended` (aussi chaque lundi)                                                                                                                                |
 | `branch-policy`     | ci.yml (PR) | Sur `main` uniquement : source `develop` ou `hotfix/*`                                                                                                                                   |
 
-La branche de l'API utilisée par `e2e` se choisit au lancement manuel (`workflow_dispatch`,
+Le frontend dépend des types de l'API (`"doztra-forms-api": "link:../doztra-forms-api"`, client
+Tuyau) : chaque job récupère ce dépôt dans `doztra-forms/` et l'API à côté, dans
+`doztra-forms-api/` (action `.github/actions/setup`, qui fait aussi `npm ci` dans l'API).
+
+La branche de l'API utilisée par les jobs se choisit au lancement manuel (`workflow_dispatch`,
 champ `api_ref`), utile quand une PR front dépend d'une PR API pas encore fusionnée.
 
 Renommer un job casse la protection des branches : mettre à jour ce tableau et la protection
