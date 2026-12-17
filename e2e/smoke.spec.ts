@@ -49,5 +49,7 @@ test.describe("API sur la même origine", () => {
       data: { email: "x@example.com", password: "motdepasse" },
     });
     expect(res.status()).toBe(403);
+    const body = await res.json();
+    expect(body.errors[0].message).toBe("Vous n'avez pas accès à cette ressource.");
   });
 });
