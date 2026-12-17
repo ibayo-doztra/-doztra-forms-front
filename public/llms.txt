@@ -1,0 +1,11 @@
+# Doztra Forms
+
+> Doztra Forms est une plateforme moderne pour créer, publier et analyser des formulaires en ligne en quelques minutes.
+
+Doztra Forms permet de concevoir des formulaires avec un éditeur visuel, de les partager via un lien public ou un QR code, et de consulter les réponses depuis un tableau de bord.
+
+## Pages
+
+- [Accueil](/): Présentation de Doztra Forms et accès rapide à la création de formulaires.
+- [Confiance & sécurité](/trust): Comment Doztra Forms protège les formulaires et les données des répondants.
+- [Connexion](/auth): Page d'authentification pour accéder à votre espace.

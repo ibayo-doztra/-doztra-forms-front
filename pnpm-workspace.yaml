@@ -1,0 +1,2 @@
+# Garde-fou chaîne d'approvisionnement : ignorer les versions publiées depuis moins de 24 h.
+minimumReleaseAge: 1440

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://forms.doztra.cloud/sitemap.xml

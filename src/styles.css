@@ -1,0 +1,287 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+@import "@fontsource/sora/400.css";
+@import "@fontsource/sora/500.css";
+@import "@fontsource/sora/600.css";
+@import "@fontsource/sora/700.css";
+@import "@fontsource-variable/inter-tight";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Doztra Forms — Design System
+ * Navy #0B1E40 · Accent electric blue #3B82F6 · Surface #F8FAFC
+ */
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Doztra semantic tokens */
+  --color-navy: var(--navy);
+  --color-surface: var(--surface);
+
+  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Grotesk", ui-monospace, monospace;
+}
+
+:root {
+  --radius: 0.75rem;
+
+  /* Doztra raw colors */
+  --navy: #0b1e40;
+  --surface: #f8fafc;
+
+  --background: #f8fafc;
+  --foreground: #0b1e40;
+  --card: #ffffff;
+  --card-foreground: #0b1e40;
+  --popover: #ffffff;
+  --popover-foreground: #0b1e40;
+  --primary: #0b1e40;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f7;
+  --secondary-foreground: #0b1e40;
+  --muted: #eef2f7;
+  --muted-foreground: rgba(11, 30, 64, 0.55);
+  --accent: #3b82f6;
+  --accent-foreground: #ffffff;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: rgba(11, 30, 64, 0.08);
+  --input: rgba(11, 30, 64, 0.12);
+  --ring: #3b82f6;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html,
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--accent) 18%, transparent);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+@keyframes doztra-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@utility animate-fade-up {
+  animation: doztra-fade-up 0.5s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Rich text rendered description + Tiptap editor */
+.rich-text p {
+  margin: 0 0 0.5em;
+}
+.rich-text p:last-child {
+  margin-bottom: 0;
+}
+.rich-text h2 {
+  font-family: var(--font-display, inherit);
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0.75em 0 0.25em;
+  color: var(--color-foreground);
+}
+.rich-text h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0.6em 0 0.25em;
+  color: var(--color-foreground);
+}
+.rich-text ul,
+.rich-text ol {
+  margin: 0.25em 0 0.5em;
+  padding-left: 1.25rem;
+}
+.rich-text ul {
+  list-style: disc;
+}
+.rich-text ol {
+  list-style: decimal;
+}
+.rich-text li {
+  margin: 0.15em 0;
+}
+.rich-text a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.rich-text blockquote {
+  border-left: 3px solid color-mix(in oklab, var(--accent) 60%, transparent);
+  padding-left: 0.75rem;
+  color: color-mix(in oklab, var(--color-foreground) 70%, transparent);
+  margin: 0.5em 0;
+}
+.rich-text strong {
+  font-weight: 600;
+}
+
+.prose-tiptap {
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.prose-tiptap p {
+  margin: 0 0 0.5em;
+}
+.prose-tiptap p:last-child {
+  margin-bottom: 0;
+}
+.prose-tiptap h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0.75em 0 0.25em;
+}
+.prose-tiptap h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0.6em 0 0.25em;
+}
+.prose-tiptap ul,
+.prose-tiptap ol {
+  margin: 0.25em 0 0.5em;
+  padding-left: 1.25rem;
+}
+.prose-tiptap ul {
+  list-style: disc;
+}
+.prose-tiptap ol {
+  list-style: decimal;
+}
+.prose-tiptap a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.prose-tiptap blockquote {
+  border-left: 3px solid color-mix(in oklab, var(--accent) 60%, transparent);
+  padding-left: 0.75rem;
+  margin: 0.5em 0;
+}
+.prose-tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: color-mix(in oklab, var(--color-foreground) 35%, transparent);
+  font-style: italic;
+  pointer-events: none;
+  height: 0;
+}
+
+/* Doztra standardised interaction utilities */
+@utility label-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+@utility btn-doztra-ghost {
+  transition:
+    background-color 150ms cubic-bezier(0.32, 0.72, 0, 1),
+    color 150ms;
+  &:hover {
+    background-color: color-mix(in oklab, var(--accent) 8%, transparent);
+    color: var(--accent);
+  }
+  &:active {
+    background-color: color-mix(in oklab, var(--accent) 14%, transparent);
+  }
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent);
+  }
+}
+
+@keyframes doztra-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@utility animate-float {
+  animation: doztra-float 6s ease-in-out infinite;
+}
+
+@utility bg-dot-pattern {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--foreground) 8%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 18px 18px;
+}
+
+@utility surface-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background-color: #ffffff;
+  border-radius: 0.5rem;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
