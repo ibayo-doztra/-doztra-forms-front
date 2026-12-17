@@ -30,3 +30,13 @@ export async function logout() {
 
 /** Connexion Google : l'API redirige vers Google, puis revient sur /dashboard. */
 export const GOOGLE_REDIRECT_PATH = "/api/v1/auth/google/redirect";
+
+/** Confirme l'adresse email (lien reçu par email). N'ouvre pas de session. */
+export async function verifyEmail(token: string) {
+  await call(client.api.auth.verifyEmail({ body: { token } }));
+}
+
+/** Renvoie le lien de confirmation (réponse identique que le compte existe ou non). */
+export async function resendVerification(email: string) {
+  await call(client.api.auth.resendVerification({ body: { email } }));
+}

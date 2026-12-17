@@ -16,6 +16,7 @@ import { Route as BackofficeRouteImport } from './routes/backoffice'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TrustRouteImport } from './routes/trust'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthVerifyRouteImport } from './routes/auth_.verify'
 import { Route as BackofficeIndexRouteImport } from './routes/backoffice.index'
 import { Route as BackofficeAuditRouteImport } from './routes/backoffice.audit'
 import { Route as BackofficeFormsRouteImport } from './routes/backoffice.forms'
@@ -62,6 +63,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthVerifyRoute = AuthVerifyRouteImport.update({
+  id: '/auth_/verify',
+  path: '/auth/verify',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const BackofficeIndexRoute = BackofficeIndexRouteImport.update({
   id: '/',
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/auth/verify': typeof AuthVerifyRoute
   '/backoffice/audit': typeof BackofficeAuditRoute
   '/backoffice/forms': typeof BackofficeFormsRoute
   '/backoffice/responses': typeof BackofficeResponsesRoute
@@ -153,6 +160,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/auth/verify': typeof AuthVerifyRoute
   '/backoffice/audit': typeof BackofficeAuditRoute
   '/backoffice/forms': typeof BackofficeFormsRoute
   '/backoffice/responses': typeof BackofficeResponsesRoute
@@ -175,6 +183,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/trust': typeof TrustRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/auth_/verify': typeof AuthVerifyRoute
   '/backoffice/audit': typeof BackofficeAuditRoute
   '/backoffice/forms': typeof BackofficeFormsRoute
   '/backoffice/responses': typeof BackofficeResponsesRoute
@@ -197,6 +206,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/trust'
     | '/dashboard'
+    | '/auth/verify'
     | '/backoffice/audit'
     | '/backoffice/forms'
     | '/backoffice/responses'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/trust'
     | '/dashboard'
+    | '/auth/verify'
     | '/backoffice/audit'
     | '/backoffice/forms'
     | '/backoffice/responses'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/trust'
     | '/_authenticated/dashboard'
+    | '/auth_/verify'
     | '/backoffice/audit'
     | '/backoffice/forms'
     | '/backoffice/responses'
@@ -258,6 +270,7 @@ export interface RootRouteChildren {
   BackofficeRoute: typeof BackofficeRouteWithChildren
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TrustRoute: typeof TrustRoute
+  AuthVerifyRoute: typeof AuthVerifyRoute
   ExamplesSlugRoute: typeof ExamplesSlugRoute
   FFormIdRoute: typeof FFormIdRoute
   ExamplesIndexRoute: typeof ExamplesIndexRoute
@@ -313,6 +326,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/auth_/verify': {
+      id: '/auth_/verify'
+      path: '/auth/verify'
+      fullPath: '/auth/verify'
+      preLoaderRoute: typeof AuthVerifyRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/backoffice/': {
       id: '/backoffice/'
@@ -447,6 +467,7 @@ const rootRouteChildren: RootRouteChildren = {
   BackofficeRoute: BackofficeRouteWithChildren,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TrustRoute: TrustRoute,
+  AuthVerifyRoute: AuthVerifyRoute,
   ExamplesSlugRoute: ExamplesSlugRoute,
   FFormIdRoute: FFormIdRoute,
   ExamplesIndexRoute: ExamplesIndexRoute,

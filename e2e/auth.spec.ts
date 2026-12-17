@@ -1,9 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { waitForVerificationPath } from "./mailpit";
 
 // Parcours de session sur l'API AdonisJS (E6-02 à E6-04) : inscription, connexion,
 // accès à l'espace protégé, déconnexion. Cookie de session httpOnly, aucune donnée de session
 // dans le stockage du navigateur.
-// Quand la confirmation d'email sera exigée (E2-01/E2-02), créer le compte confirmé autrement.
+// Les emails (confirmation d'adresse) sont lus dans Mailpit (e2e/mailpit.ts).
 
 const PASSWORD = "Motdepasse-e2e-1";
 
@@ -11,6 +12,18 @@ const PASSWORD = "Motdepasse-e2e-1";
 async function open(page: Page, path: string) {
   await page.goto(path);
   await page.waitForLoadState("networkidle");
+}
+
+/** Crée un compte par l'API et confirme son adresse avec le lien reçu par email. */
+async function createConfirmedAccount(page: Page, request: APIRequestContext) {
+  const email = uniqueEmail();
+  const created = await request.post("/api/v1/auth/signup", {
+    data: { fullName: "Créateur E2E", email, password: PASSWORD, passwordConfirmation: PASSWORD },
+  });
+  expect(created.status()).toBe(201);
+  await open(page, await waitForVerificationPath(request, email));
+  await expect(page.getByRole("heading", { name: "Adresse email confirmée" })).toBeVisible();
+  return email;
 }
 
 function uniqueEmail() {
@@ -30,11 +43,7 @@ test("inscription depuis la page /auth", async ({ page }) => {
 });
 
 test("connexion, espace protégé, puis déconnexion", async ({ page, request }) => {
-  const email = uniqueEmail();
-  const created = await request.post("/api/v1/auth/signup", {
-    data: { fullName: "Créateur E2E", email, password: PASSWORD, passwordConfirmation: PASSWORD },
-  });
-  expect(created.status()).toBe(201);
+  const email = await createConfirmedAccount(page, request);
 
   await open(page, "/auth");
   await page.locator("#email-login").fill(email);
@@ -71,4 +80,67 @@ test("identifiants incorrects : message de l'API affiché", async ({ page }) => 
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByText("Email ou mot de passe incorrect.")).toBeVisible();
   await expect(page).toHaveURL(/\/auth$/);
+});
+
+test("lien de confirmation : à usage unique, puis connexion possible", async ({
+  page,
+  request,
+}) => {
+  const email = uniqueEmail();
+  await open(page, "/auth");
+  await page.getByRole("tab", { name: "Inscription" }).click();
+  await page.locator("#name-signup").fill("Créateur E2E");
+  await page.locator("#email-signup").fill(email);
+  await page.locator("#pwd-signup").fill(PASSWORD);
+  await page.locator("#pwd-signup-confirm").fill(PASSWORD);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page.getByText("Compte créé. Vérifiez votre boîte mail")).toBeVisible();
+
+  const link = await waitForVerificationPath(request, email);
+  await open(page, link);
+  await expect(page.getByRole("heading", { name: "Adresse email confirmée" })).toBeVisible();
+  // Aucune session ouverte par la confirmation.
+  expect((await page.request.get("/api/v1/account/profile")).status()).toBe(401);
+
+  // Le même lien ne sert qu'une fois.
+  await open(page, link);
+  await expect(page.getByRole("heading", { name: "Lien invalide ou expiré" })).toBeVisible();
+  await expect(
+    page.getByText("Ce lien de confirmation est invalide ou a expiré. Demandez-en un nouveau."),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Retour à la connexion" }).click();
+  await expect(page).toHaveURL(/\/auth$/);
+  await page.waitForLoadState("networkidle");
+  await page.locator("#email-login").fill(email);
+  await page.locator("#pwd-login").fill(PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("lien invalide : renvoi d'un nouveau lien, qui fonctionne", async ({ page, request }) => {
+  const email = uniqueEmail();
+  const created = await request.post("/api/v1/auth/signup", {
+    data: { fullName: null, email, password: PASSWORD, passwordConfirmation: PASSWORD },
+  });
+  expect(created.status()).toBe(201);
+  const firstLink = await waitForVerificationPath(request, email);
+
+  await open(page, "/auth/verify?token=" + "x".repeat(43));
+  await expect(page.getByRole("heading", { name: "Lien invalide ou expiré" })).toBeVisible();
+  await page.locator("#email-resend").fill(email);
+  await page.getByRole("button", { name: "Renvoyer le lien" }).click();
+  await expect(page.getByText("un nouveau lien vient d'être envoyé")).toBeVisible();
+
+  // Seul le dernier lien émis est valable.
+  let secondLink = firstLink;
+  for (let i = 0; i < 40 && secondLink === firstLink; i++) {
+    await page.waitForTimeout(500);
+    secondLink = await waitForVerificationPath(request, email);
+  }
+  expect(secondLink).not.toBe(firstLink);
+  await open(page, firstLink);
+  await expect(page.getByRole("heading", { name: "Lien invalide ou expiré" })).toBeVisible();
+  await open(page, secondLink);
+  await expect(page.getByRole("heading", { name: "Adresse email confirmée" })).toBeVisible();
 });
