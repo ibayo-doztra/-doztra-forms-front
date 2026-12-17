@@ -43,9 +43,7 @@ test.describe("API sur la même origine", () => {
     expect(body.errors[0].message).toBe("Vous devez être connecté pour continuer.");
   });
 
-  // verify_origin arrive avec la PR #6 de l'API (E0-06), pas encore sur develop : retirer le
-  // fixme dès sa fusion.
-  test.fixme("une écriture venant d'une autre origine est refusée", async ({ request }) => {
+  test("une écriture venant d'une autre origine est refusée", async ({ request }) => {
     const res = await request.post("/api/v1/auth/login", {
       headers: { Origin: "https://site-malveillant.example", Accept: "application/json" },
       data: { email: "x@example.com", password: "motdepasse" },
