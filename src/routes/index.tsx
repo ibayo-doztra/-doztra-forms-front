@@ -12,12 +12,12 @@ import {
   Loader2,
   Eye,
 } from "lucide-react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { DoztraLogo } from "@/components/layout/DoztraLogo";
 import doztraLogo from "@/assets/doztra-logo.png";
-import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/api/use-auth";
 import { createForm } from "@/lib/forms.functions";
 
 export const Route = createFileRoute("/")({
@@ -425,14 +425,8 @@ function FloatingCards() {
 /* ----------------------------------- CTAs ---------------------------------- */
 
 function useIsAuthenticated() {
-  return useQuery({
-    queryKey: ["landing", "auth-user"],
-    queryFn: async () => {
-      const { data } = await supabase.auth.getUser();
-      return !!data.user;
-    },
-    staleTime: 60_000,
-  });
+  const { isAuthenticated } = useAuth();
+  return { data: isAuthenticated };
 }
 
 function CreateFormCTA() {

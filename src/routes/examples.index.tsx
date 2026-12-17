@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DoztraLogo } from "@/components/layout/DoztraLogo";
-import { supabase } from "@/integrations/supabase/client";
+import { ensureUser } from "@/lib/api/use-auth";
 import { createFormFromTemplate } from "@/lib/forms.functions";
 import {
   FORM_TEMPLATES,
@@ -179,6 +179,7 @@ function FilterChip({
 function TemplateCard({ template }: { template: FormTemplate }) {
   const Icon = ICONS[template.iconName];
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const createFn = useServerFn(createFormFromTemplate);
   const [navigating, setNavigating] = useState(false);
   const mutation = useMutation({
@@ -199,8 +200,8 @@ function TemplateCard({ template }: { template: FormTemplate }) {
   });
 
   async function handleUse() {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
+    const user = await ensureUser(queryClient).catch(() => null);
+    if (!user) {
       setNavigating(true);
       navigate({ to: "/auth" }).catch(() => setNavigating(false));
       return;
