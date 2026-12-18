@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { getPublicForm, submitResponse } from "@/lib/forms.functions";
+import { getPublicForm, submitResponse, waitMinFillDelay } from "@/lib/api/public-forms";
 import { FieldRenderer } from "@/components/public-form/FieldRenderer";
 import { buildZodSchema, isFieldVisible, type FormSchema, type FormField } from "@/lib/field-types";
 import { Button } from "@/components/ui/button";
@@ -15,7 +14,7 @@ import { sanitizeHtml, isHtmlEmpty } from "@/lib/sanitize-html";
 export const Route = createFileRoute("/f/$formId")({
   loader: async ({ params }) => {
     try {
-      const form = await getPublicForm({ data: { id: params.formId } });
+      const form = await getPublicForm(params.formId);
       return { formTitle: form?.title ?? null };
     } catch {
       return { formTitle: null };
@@ -48,12 +47,17 @@ export const Route = createFileRoute("/f/$formId")({
 
 function PublicFormPage() {
   const { formId } = Route.useParams();
-  const getFn = useServerFn(getPublicForm);
-  const submitFn = useServerFn(submitResponse);
-
-  const { data: form, isLoading } = useQuery({
+  // Lu dans le navigateur : le jeton anti-robots (à usage unique) date de l'ouverture de la page.
+  const {
+    data: form,
+    isLoading,
+    dataUpdatedAt: tokenReceivedAt,
+  } = useQuery({
     queryKey: ["public-form", formId],
-    queryFn: () => getFn({ data: { id: formId } }),
+    queryFn: () => getPublicForm(formId),
+    retry: false,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -61,6 +65,7 @@ function PublicFormPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [password, setPassword] = useState("");
+  const [website, setWebsite] = useState("");
 
   if (isLoading) {
     return (
@@ -132,12 +137,15 @@ function PublicFormPage() {
     setErrors({});
     setSubmitting(true);
     try {
-      await submitFn({
-        data: {
-          formId,
-          data: result.data,
-          ...(form?.passwordRequired ? { password } : {}),
-        },
+      if (!form) return;
+      // Un envoi trop rapide serait ignoré par l'API : on attend le reste du délai minimal.
+      await waitMinFillDelay(tokenReceivedAt);
+      await submitResponse({
+        formId,
+        data: result.data,
+        ...(form.passwordRequired ? { password } : {}),
+        submissionToken: form.submissionToken,
+        website,
       });
       setSubmitted(true);
     } catch (err) {
@@ -200,6 +208,29 @@ function PublicFormPage() {
             </p>
           ) : (
             <form className="space-y-6" onSubmit={onSubmit} noValidate>
+              {/* Champ leurre : hors écran, ignoré des lecteurs d'écran ; seul un robot le remplit. */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  left: "-10000px",
+                  top: "auto",
+                  width: 1,
+                  height: 1,
+                  overflow: "hidden",
+                }}
+              >
+                <label htmlFor="form-website">Site web</label>
+                <input
+                  id="form-website"
+                  name="website"
+                  type="text"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                />
+              </div>
               {form.passwordRequired && (
                 <div className="space-y-1.5">
                   <label htmlFor="form-password" className="text-sm font-medium">
