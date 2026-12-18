@@ -21,8 +21,14 @@ export default defineConfig({
       // `server.proxy` de Vite, que l'intergiciel de Nitro court-circuite. `xfwd` transmet
       // l'adresse du visiteur ; `changeOrigin: false` garde Host et Origin du site pour le
       // contrôle d'origine de l'API. En production, c'est le relais du serveur qui s'en charge.
+      // `/uploads/**` : logos et images de couverture, servis par l'API sur la même origine.
       devProxy: {
         "/api/**": {
+          target: process.env.API_URL ?? "http://localhost:3333",
+          changeOrigin: false,
+          xfwd: true,
+        },
+        "/uploads/**": {
           target: process.env.API_URL ?? "http://localhost:3333",
           changeOrigin: false,
           xfwd: true,
