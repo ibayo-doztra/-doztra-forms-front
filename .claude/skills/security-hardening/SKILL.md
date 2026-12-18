@@ -155,6 +155,7 @@ supprime tout ce qui permet de **découvrir** des données.
 
 Les limites par IP utilisent `request.ip()`. L'en-tête `X-Forwarded-For` n'est cru que depuis
 `TRUSTED_PROXIES` (défaut `loopback`, `config/app.ts`).
+
 - Le relais `/api` et le **rendu serveur** de `/f/:formId` (appel direct à `API_URL`) transmettent
   l'IP du visiteur : en-tête reçu du frontal, auquel s'ajoute l'adresse du pair. Chaque visiteur
   garde ainsi son propre quota.

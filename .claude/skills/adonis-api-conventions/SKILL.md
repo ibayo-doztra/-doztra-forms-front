@@ -151,6 +151,7 @@ nominal et les erreurs propres à la route. La suite échoue tant qu'il manque. 
 (backoffice : matrice à part, avec les permissions).
 
 Sérialisation :
+
 - Liste paginée : `serialize(XTransformer.paginate(result.all(), result.getMeta()))` renvoie
   `{ data: [...], metadata: { total, perPage, currentPage, lastPage, ... } }` (clé `metadata`,
   pas `meta`). Exemple : `GET /forms/:id/responses`.
@@ -171,14 +172,15 @@ l'enregistrement comme à la saisie du visiteur.
 
 Envoi d'une réponse (E4-02) : `ResponseSubmissionService.submit`. Une transaction, avec le
 formulaire publié verrouillé (`forUpdate`), contrôle dans l'ordre :
+
 1. date de fermeture (403) ;
 2. mot de passe, en temps constant (403) ;
 3. plafond de réponses (403) ;
 4. données (422, « Données invalides : Nom (Requis), … ») ;
-puis l'insertion. La validation des données vit dans `response_data_validator.ts` : un port de
-`isFieldVisible`/`buildZodSchema`, avec le même double passage sur les champs masqués. Un choix
-doit en plus être une des options, sauf si « Autre » est actif. Réponse : 201
-`{ confirmationMessage, redirectUrl }`, seuls réglages révélés au visiteur.
+   puis l'insertion. La validation des données vit dans `response_data_validator.ts` : un port de
+   `isFieldVisible`/`buildZodSchema`, avec le même double passage sur les champs masqués. Un choix
+   doit en plus être une des options, sauf si « Autre » est actif. Réponse : 201
+   `{ confirmationMessage, redirectUrl }`, seuls réglages révélés au visiteur.
 
 Enregistrement d'un formulaire (`FormService.save`, E3-04) : une transaction, formulaire verrouillé
 (`forUpdate`), mot de passe écrit dans `form_secrets` ou supprimé s'il est vide, **marque reprise
