@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -21,7 +20,7 @@ import {
 } from "lucide-react";
 import { DoztraLogo } from "@/components/layout/DoztraLogo";
 import { ensureUser } from "@/lib/api/use-auth";
-import { createFormFromTemplate } from "@/lib/forms.functions";
+import { createFormFromTemplate } from "@/lib/api/forms";
 import {
   FORM_TEMPLATES,
   TEMPLATE_CATEGORIES,
@@ -180,10 +179,9 @@ function TemplateCard({ template }: { template: FormTemplate }) {
   const Icon = ICONS[template.iconName];
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const createFn = useServerFn(createFormFromTemplate);
   const [navigating, setNavigating] = useState(false);
   const mutation = useMutation({
-    mutationFn: () => createFn({ data: { slug: template.slug } }),
+    mutationFn: () => createFormFromTemplate(template.slug),
     onSuccess: ({ id }) => {
       setNavigating(true);
       navigate({ to: "/forms/$id/edit", params: { id } }).catch(() => setNavigating(false));

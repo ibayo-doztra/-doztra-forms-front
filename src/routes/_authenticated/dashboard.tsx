@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { listMyForms, getDashboardStats } from "@/lib/forms.functions";
+import { listMyForms, getDashboardStats } from "@/lib/api/forms";
 import { FormCard } from "@/components/dashboard/FormCard";
 import { FormCardSkeleton } from "@/components/dashboard/FormCardSkeleton";
 import { KpiCard } from "@/components/dashboard/KpiCard";
@@ -41,16 +40,13 @@ function formatRelative(iso: string): string {
 }
 
 function DashboardPage() {
-  const formsFn = useServerFn(listMyForms);
-  const statsFn = useServerFn(getDashboardStats);
-
   const { data: forms = [], isLoading: formsLoading } = useQuery({
     queryKey: ["forms"],
-    queryFn: () => formsFn(),
+    queryFn: listMyForms,
   });
   const { data: stats, isLoading: statsLoading } = useQuery({
     queryKey: ["dashboard-stats"],
-    queryFn: () => statsFn(),
+    queryFn: getDashboardStats,
   });
 
   const recent = forms.slice(0, 4);

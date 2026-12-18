@@ -70,7 +70,33 @@ Règles :
   (`drive.use().deleteAll(prefix)`), après la transaction.
 - Tests : `drive.fake()` (voir la doc), vérifier taille, type, et qu'un autre utilisateur reçoit 404.
 
+En place (E3-06) :
+
+- `BrandingService` (`app/services/branding_service.ts`) : envoi, remplacement, retrait,
+  `withUrls()` pour l'éditeur, `deleteFormFiles()` appelé par `FormService.delete`. Chemin écrit
+  en transaction (formulaire verrouillé) ; l'ancien fichier n'est supprimé qu'après, et seulement
+  s'il est rangé sous `{ownerId}/{formId}/` (un chemin abîmé en base ne vise jamais un autre).
+- Type réel : `#helpers/image_type` (PNG, JPEG, WebP, SVG) ; l'extension de la clé vient du
+  contenu, pas du nom. Message unique `INVALID_IMAGE_MESSAGE` (422).
+- Routes : `forms.branding.store` (`POST`, multipart `file`) → `{ data: { kind, path, url } }`,
+  `forms.branding.destroy` (`DELETE`) → 204 ; `kind` limité par la route (`logo|background`).
+- URL : `drive.use().getUrl(path)` donne `/uploads/…`, relatif au site (même origine).
+  `DRIVE_LOCATION` = dossier absolu des fichiers (défaut `storage/`, ignoré par git).
+- `/uploads` : fichier absent ou chemin refusé par Drive → 404 (gestionnaire d'erreurs) ; un
+  SVG servi par l'API reçoit la CSP de Shield (`default-src 'none'`) et `nosniff`.
+- Tests : PNG de test = vraie image 1 × 1 (le bodyparser lit aussi la signature) ; après un
+  changement du gestionnaire d'erreurs, redémarrer `ace serve` (pas rechargé à chaud).
+
 ## Limites de débit — `@adonisjs/limiter`
+
+En place (formulaire public E4-03, backoffice E5-07) :
+
+- lecture `public.forms.show` : 60/min par IP (`publicReadThrottle`) ;
+- envoi `public.forms.responses.store` : 20/min par IP + formulaire (`responseSubmitThrottle`) ;
+- backoffice, toutes routes : 300/min **par compte** (`backofficeThrottle`, après `auth`) ;
+- mot de passe d'un formulaire : 10 essais **faux** / 10 min par IP + formulaire
+  (`FormPasswordGuard`, `limiter.use(...).penalize`) ; ensuite 429 même avec le bon, et un bon
+  essai remet le compteur à zéro.
 
 ```sh
 node ace add @adonisjs/limiter --store=database
@@ -102,3 +128,9 @@ Usage : `router.post('auth/login', …).use(loginThrottle)`. Réponse 429 avec m
 (« Trop de tentatives. Patientez quelques minutes avant de réessayer. »). Derrière un proxy, configurer la
 confiance dans `X-Forwarded-For` (`config/app.ts`, `trustProxy`) sinon toutes les requêtes
 partagent la même adresse. En test : magasin `memory` et remise à zéro entre les tests.
+
+En place (E2-05, `start/limiter.ts`) : `loginThrottle` (IP + email normalisé, blocage 5 min),
+`signupThrottle` (IP), `resendVerificationThrottle` (3/h **par email seul**, pour qu'aucune boîte
+ne soit inondée depuis plusieurs adresses). Magasin `LIMITER_STORE` (défaut `database`, table
+`rate_limits` ; `memory` dans `.env.test`, vidé avant chaque test par `tests/bootstrap.ts`). Le
+gestionnaire d'erreurs renvoie le message 429 français et l'en-tête `Retry-After`.

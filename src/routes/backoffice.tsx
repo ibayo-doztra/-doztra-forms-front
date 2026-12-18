@@ -1,7 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { getBackofficeContext } from "@/lib/backoffice.functions";
+import { getBackofficeContext } from "@/lib/api/backoffice";
 import { BackofficeShell } from "@/components/backoffice/BackofficeShell";
 import { ensureUser } from "@/lib/api/use-auth";
 
@@ -18,10 +17,9 @@ export const Route = createFileRoute("/backoffice")({
 });
 
 function BackofficeLayout() {
-  const ctxFn = useServerFn(getBackofficeContext);
   const { data, isLoading, error } = useQuery({
     queryKey: ["backoffice-context"],
-    queryFn: () => ctxFn({}),
+    queryFn: getBackofficeContext,
     retry: false,
   });
 

@@ -76,6 +76,12 @@ router
 - Chaque route a un nom (`.as`) : les tests l'utilisent (`client.visit('forms.index')`) et le
   client typé du frontend aussi (`client.api.forms.index()`). Renommer une route casse la
   compilation du frontend : c'est voulu, corriger les deux côtés dans le même commit.
+- Chaque segment du nom de route est en **snake_case** (ou kebab-case), **jamais en camelCase** :
+  `.as('verify_email')`, `forms.from_template`, `backoffice.set_permissions`. À l'exécution, le
+  client Tuyau convertit `client.api.auth.verifyEmail` en `auth.verify_email` (puis
+  `auth.verify-email`) pour trouver la route ; un nom `auth.verifyEmail` passe le typecheck mais
+  lève « …is not a function » dans le navigateur. Le test `tests/functional/route_names.spec.ts`
+  de l'API refuse tout nom en camelCase.
 - Paramètre `:id` toujours validé comme UUID : `.where('id', router.matchers.uuid())`.
 - La liste complète des routes attendues est dans `docs/PRD.md` §7. Vérifier avec `node ace list:routes`.
 
@@ -123,8 +129,62 @@ export const updateFormValidator = vine.create({
 
 `app/validators/form_schema.ts` est le miroir de `src/lib/field-types.ts` (Zod, frontend). Les
 deux doivent accepter et refuser les mêmes documents : chaque évolution modifie les deux et le
-jeu d'essai `fixtures/form-schemas/*.json` (valides et invalides), testé des deux côtés.
+jeu d'essai `fixtures/form-schemas/{valid,invalid}/*.json` du dépôt API (`{ description, schema }`),
+testé des deux côtés (API : `tests/unit/validators/form_schema_fixtures.spec.ts` ; frontend :
+lecture de `../doztra-forms-api/fixtures/form-schemas`).
+
+`FormSchemaService` (E3-01) : `parse` (strict, valeurs par défaut de Zod, renvoie
+`{ schema, password }`), `stripPassword`, `safeParse` (lecture, ne lève jamais, garde les champs
+valides), `publicSafe` (clés figées : `fields` et `branding` réduit aux chemins). Une URL de
+marque envoyée par le client n'est jamais enregistrée. Booléens et nombres en mode strict
+(`"true"` et `"5"` refusés, comme Zod).
 Messages de validation en français : fournisseur de messages VineJS dans `start/validator.ts`.
+
+Matrice d'accès (E3-08) : `tests/functional/forms/access_matrix.spec.ts` lit le routeur et
+teste **chaque** route `forms.*` et `dashboard.*` : 401 sans session ; 404 sans effet pour le
+formulaire d'un autre, un id inconnu ou mal formé ; 403 sans effet pour une écriture d'une autre
+origine. Une nouvelle route de ces groupes est couverte d'office.
+
+Couverture (E4-04) : `tests/functional/route_names.spec.ts` exige, pour **chaque** route de
+l'API, un `test.group('<nom exact de la route>')` dans `tests/functional`, qui contient le cas
+nominal et les erreurs propres à la route. La suite échoue tant qu'il manque. Étendre `SCOPES` pour un nouveau groupe
+(backoffice : matrice à part, avec les permissions).
+
+Sérialisation :
+
+- Liste paginée : `serialize(XTransformer.paginate(result.all(), result.getMeta()))` renvoie
+  `{ data: [...], metadata: { total, perPage, currentPage, lastPage, ... } }` (clé `metadata`,
+  pas `meta`). Exemple : `GET /forms/:id/responses`.
+- Objet simple passé à `serialize` (statistiques, résultat d'un service) : le déclarer en
+  `type`, **pas** en `interface`, et sans type `interface` imbriqué (`FormField`…) ; sinon,
+  passer par un transformer qui reçoit ces données dans son constructeur
+  (`PublicFormTransformer`, `FormEditorTransformer`). Une interface n'entre pas dans la surcharge
+  `Record<string, …>` : le registre Tuyau annoncerait alors un corps sans `{ data }`, alors que
+  le serveur l'enveloppe.
+
+Chaînes vides : le bodyparser JSON les **conserve** (`convertEmptyStringsToNull: false`,
+`config/bodyparser.ts`), comme Zod. Un champ facultatif qui doit valoir `null` quand il est vide
+le fait dans son validateur (`.transform((value) => value || null)`, voir `fullName`).
+
+Espaces : le bodyparser JSON retire les espaces autour de **toutes** les chaînes
+(`trimWhitespaces`, défaut d'AdonisJS). Valable aussi pour le mot de passe d'un formulaire, à
+l'enregistrement comme à la saisie du visiteur.
+
+Envoi d'une réponse (E4-02) : `ResponseSubmissionService.submit`. Une transaction, avec le
+formulaire publié verrouillé (`forUpdate`), contrôle dans l'ordre :
+
+1. date de fermeture (403) ;
+2. mot de passe, en temps constant (403) ;
+3. plafond de réponses (403) ;
+4. données (422, « Données invalides : Nom (Requis), … ») ;
+   puis l'insertion. La validation des données vit dans `response_data_validator.ts` : un port de
+   `isFieldVisible`/`buildZodSchema`, avec le même double passage sur les champs masqués. Un choix
+   doit en plus être une des options, sauf si « Autre » est actif. Réponse : 201
+   `{ confirmationMessage, redirectUrl }`, seuls réglages révélés au visiteur.
+
+Enregistrement d'un formulaire (`FormService.save`, E3-04) : une transaction, formulaire verrouillé
+(`forUpdate`), mot de passe écrit dans `form_secrets` ou supprimé s'il est vide, **marque reprise
+de la base** (jamais du corps : seules les routes `branding` la changent).
 
 ## Transformers
 

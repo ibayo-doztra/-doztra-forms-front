@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { getMyForm } from "@/lib/forms.functions";
+import { getMyForm } from "@/lib/api/forms";
 import { FieldRenderer } from "@/components/public-form/FieldRenderer";
 import { buildZodSchema, isFieldVisible, type FormSchema, type FormField } from "@/lib/field-types";
 import { Button } from "@/components/ui/button";
@@ -17,11 +16,10 @@ export const Route = createFileRoute("/_authenticated/forms/$id/test")({
 
 function TestFormPage() {
   const { id } = Route.useParams();
-  const getFn = useServerFn(getMyForm);
 
   const { data: form, isLoading } = useQuery({
     queryKey: ["form", id],
-    queryFn: () => getFn({ data: { id } }),
+    queryFn: () => getMyForm(id),
   });
 
   const [values, setValues] = useState<Record<string, unknown>>({});

@@ -1,5 +1,5 @@
 // Relais de test : reproduit la même origine qu'en production pour les tests e2e.
-//   /api/*  → API AdonisJS (API_URL)
+//   /api/*, /uploads/*  → API AdonisJS (API_URL) ; /uploads : logos et couvertures
 //   le reste → serveur du build de production (WEB_URL)
 // Usage : API_URL=http://127.0.0.1:3333 WEB_URL=http://127.0.0.1:3000 RELAY_PORT=8080 node e2e/relay.mjs
 // Outil de test uniquement : ce n'est pas la configuration du serveur de production.
@@ -10,7 +10,8 @@ const WEB_URL = new URL(process.env.WEB_URL ?? "http://127.0.0.1:3000");
 const PORT = Number(process.env.RELAY_PORT ?? 8080);
 
 const server = http.createServer((req, res) => {
-  const target = req.url?.startsWith("/api/") ? API_URL : WEB_URL;
+  const toApi = req.url?.startsWith("/api/") || req.url?.startsWith("/uploads/");
+  const target = toApi ? API_URL : WEB_URL;
   const upstream = http.request(
     {
       hostname: target.hostname,

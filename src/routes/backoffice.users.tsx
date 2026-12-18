@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   listAllUsers,
@@ -9,7 +8,7 @@ import {
   setBackofficePermissions,
   deleteUser,
   getBackofficeContext,
-} from "@/lib/backoffice.functions";
+} from "@/lib/api/backoffice";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -50,23 +49,21 @@ type UserRow = {
 
 function UsersPage() {
   const qc = useQueryClient();
-  const listFn = useServerFn(listAllUsers);
-  const ctxFn = useServerFn(getBackofficeContext);
-  const setRoleFn = useServerFn(setUserRole);
-  const setPermsFn = useServerFn(setBackofficePermissions);
-  const delFn = useServerFn(deleteUser);
 
-  const { data: ctx } = useQuery({ queryKey: ["backoffice-context"], queryFn: () => ctxFn({}) });
+  const { data: ctx } = useQuery({
+    queryKey: ["backoffice-context"],
+    queryFn: getBackofficeContext,
+    retry: false,
+  });
   const { data: users, isLoading } = useQuery({
     queryKey: ["bo-users"],
-    queryFn: () => listFn({}),
+    queryFn: listAllUsers,
   });
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["bo-users"] });
 
   const roleMut = useMutation({
-    mutationFn: (vars: { userId: string; role: "superadmin" | "backoffice"; grant: boolean }) =>
-      setRoleFn({ data: vars }),
+    mutationFn: setUserRole,
     onSuccess: () => {
       toast.success("Rôle mis à jour");
       refresh();
@@ -75,8 +72,7 @@ function UsersPage() {
   });
 
   const permsMut = useMutation({
-    mutationFn: (vars: { userId: string; permissions: Record<string, boolean> }) =>
-      setPermsFn({ data: vars }),
+    mutationFn: setBackofficePermissions,
     onSuccess: () => {
       toast.success("Permissions mises à jour");
       refresh();
@@ -86,7 +82,7 @@ function UsersPage() {
   });
 
   const delMut = useMutation({
-    mutationFn: (userId: string) => delFn({ data: { userId } }),
+    mutationFn: deleteUser,
     onSuccess: () => {
       toast.success("Utilisateur supprimé");
       refresh();
