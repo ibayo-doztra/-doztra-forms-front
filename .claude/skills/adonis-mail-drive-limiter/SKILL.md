@@ -71,6 +71,7 @@ Règles :
 - Tests : `drive.fake()` (voir la doc), vérifier taille, type, et qu'un autre utilisateur reçoit 404.
 
 En place (E3-06) :
+
 - `BrandingService` (`app/services/branding_service.ts`) : envoi, remplacement, retrait,
   `withUrls()` pour l'éditeur, `deleteFormFiles()` appelé par `FormService.delete`. Chemin écrit
   en transaction (formulaire verrouillé) ; l'ancien fichier n'est supprimé qu'après, et seulement
@@ -89,6 +90,7 @@ En place (E3-06) :
 ## Limites de débit — `@adonisjs/limiter`
 
 En place (formulaire public E4-03, backoffice E5-07) :
+
 - lecture `public.forms.show` : 60/min par IP (`publicReadThrottle`) ;
 - envoi `public.forms.responses.store` : 20/min par IP + formulaire (`responseSubmitThrottle`) ;
 - backoffice, toutes routes : 300/min **par compte** (`backofficeThrottle`, après `auth`) ;
