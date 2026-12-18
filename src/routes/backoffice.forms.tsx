@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { listAllForms, deleteAnyForm, setAnyFormStatus } from "@/lib/backoffice.functions";
+import { listAllForms, deleteAnyForm, setAnyFormStatus } from "@/lib/api/backoffice";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -23,15 +22,12 @@ export const Route = createFileRoute("/backoffice/forms")({
 
 function AllFormsPage() {
   const qc = useQueryClient();
-  const listFn = useServerFn(listAllForms);
-  const delFn = useServerFn(deleteAnyForm);
-  const statusFn = useServerFn(setAnyFormStatus);
 
-  const { data, isLoading } = useQuery({ queryKey: ["bo-forms"], queryFn: () => listFn({}) });
+  const { data, isLoading } = useQuery({ queryKey: ["bo-forms"], queryFn: listAllForms });
   const refresh = () => qc.invalidateQueries({ queryKey: ["bo-forms"] });
 
   const delMut = useMutation({
-    mutationFn: (id: string) => delFn({ data: { id } }),
+    mutationFn: deleteAnyForm,
     onSuccess: () => {
       toast.success("Formulaire supprimé");
       refresh();
@@ -39,7 +35,7 @@ function AllFormsPage() {
     onError: (e: Error) => toast.error(e.message),
   });
   const statusMut = useMutation({
-    mutationFn: (vars: { id: string; status: "draft" | "published" }) => statusFn({ data: vars }),
+    mutationFn: setAnyFormStatus,
     onSuccess: () => {
       toast.success("Statut mis à jour");
       refresh();
