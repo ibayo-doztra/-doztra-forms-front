@@ -13,12 +13,11 @@ import {
   Eye,
 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { DoztraLogo } from "@/components/layout/DoztraLogo";
 import doztraLogo from "@/assets/doztra-logo.png";
 import { useAuth } from "@/lib/api/use-auth";
-import { createForm } from "@/lib/forms.functions";
+import { createForm } from "@/lib/api/forms";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -432,10 +431,9 @@ function useIsAuthenticated() {
 function CreateFormCTA() {
   const navigate = useNavigate();
   const { data: isAuthed } = useIsAuthenticated();
-  const createFn = useServerFn(createForm);
   const [navigating, setNavigating] = useState(false);
   const mutation = useMutation({
-    mutationFn: () => createFn(),
+    mutationFn: createForm,
     onSuccess: ({ id }) => {
       setNavigating(true);
       navigate({ to: "/forms/$id/edit", params: { id } }).catch(() => setNavigating(false));

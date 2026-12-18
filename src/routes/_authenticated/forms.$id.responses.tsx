@@ -1,8 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { getMyForm, listResponses } from "@/lib/forms.functions";
+import { getMyForm, listResponses } from "@/lib/api/forms";
 import type { FormSchema, FormField } from "@/lib/field-types";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -13,16 +12,14 @@ export const Route = createFileRoute("/_authenticated/forms/$id/responses")({
 
 function ResponsesPage() {
   const { id } = Route.useParams();
-  const getFormFn = useServerFn(getMyForm);
-  const listFn = useServerFn(listResponses);
 
   const { data: form } = useQuery({
     queryKey: ["form", id],
-    queryFn: () => getFormFn({ data: { id } }),
+    queryFn: () => getMyForm(id),
   });
   const { data: responses = [], isLoading } = useQuery({
     queryKey: ["responses", id],
-    queryFn: () => listFn({ data: { formId: id } }),
+    queryFn: () => listResponses(id),
   });
 
   const fields: FormField[] = useMemo(

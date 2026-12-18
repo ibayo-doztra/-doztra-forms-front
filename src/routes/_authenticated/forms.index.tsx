@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { listMyForms, deleteForm, setFormStatus } from "@/lib/forms.functions";
+import { listMyForms, deleteForm, setFormStatus } from "@/lib/api/forms";
 import { Button } from "@/components/ui/button";
 import {
   Copy,
@@ -63,9 +62,6 @@ export const Route = createFileRoute("/_authenticated/forms/")({
 
 function FormsListPage() {
   const queryClient = useQueryClient();
-  const listFn = useServerFn(listMyForms);
-  const delFn = useServerFn(deleteForm);
-  const statusFn = useServerFn(setFormStatus);
 
   const [qrFor, setQrFor] = useState<{ id: string; title: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);
@@ -75,11 +71,11 @@ function FormsListPage() {
 
   const { data: forms = [], isLoading } = useQuery({
     queryKey: ["forms"],
-    queryFn: () => listFn(),
+    queryFn: listMyForms,
   });
 
   const delMutation = useMutation({
-    mutationFn: (id: string) => delFn({ data: { id } }),
+    mutationFn: deleteForm,
     onSuccess: () => {
       toast.success("Formulaire supprimé");
       queryClient.invalidateQueries({ queryKey: ["forms"] });
@@ -89,7 +85,7 @@ function FormsListPage() {
 
   const togglePublish = useMutation({
     mutationFn: ({ id, status }: { id: string; status: "draft" | "published" }) =>
-      statusFn({ data: { id, status } }),
+      setFormStatus(id, status),
     onSuccess: () => {
       toast.success("Statut mis à jour");
       queryClient.invalidateQueries({ queryKey: ["forms"] });

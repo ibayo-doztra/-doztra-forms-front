@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { deleteForm, getMyForm, saveForm, setFormStatus } from "@/lib/forms.functions";
+import { deleteForm, getMyForm, saveForm, setFormStatus } from "@/lib/api/forms";
 import { useBuilderStore } from "@/stores/builder-store";
 import { FieldPalette } from "@/components/builder/FieldPalette";
 import { Canvas } from "@/components/builder/Canvas";
@@ -46,14 +45,9 @@ function EditFormPage() {
   const [qrOpen, setQrOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const getFn = useServerFn(getMyForm);
-  const saveFn = useServerFn(saveForm);
-  const statusFn = useServerFn(setFormStatus);
-  const deleteFn = useServerFn(deleteForm);
-
   const { data: form } = useQuery({
     queryKey: ["form", id],
-    queryFn: () => getFn({ data: { id } }),
+    queryFn: () => getMyForm(id),
   });
 
   const { init, form: storeForm, schema, dirty, markSaved, setMeta } = useBuilderStore();
@@ -77,14 +71,12 @@ function EditFormPage() {
 
   const saveMutation = useMutation({
     mutationFn: () => {
-      if (!storeForm) return Promise.resolve({ ok: true });
-      return saveFn({
-        data: {
-          id: storeForm.id,
-          title: storeForm.title,
-          description: storeForm.description,
-          schema,
-        },
+      if (!storeForm) return Promise.resolve(null);
+      return saveForm({
+        id: storeForm.id,
+        title: storeForm.title,
+        description: storeForm.description,
+        schema,
       });
     },
     onSuccess: () => {
@@ -103,7 +95,7 @@ function EditFormPage() {
   }, [dirty, storeForm?.title, storeForm?.description, schema]);
 
   const publishMutation = useMutation({
-    mutationFn: (status: "draft" | "published") => statusFn({ data: { id, status } }),
+    mutationFn: (status: "draft" | "published") => setFormStatus(id, status),
     onSuccess: (_d, status) => {
       setMeta({ status });
       queryClient.invalidateQueries({ queryKey: ["forms"] });
@@ -120,7 +112,7 @@ function EditFormPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: () => deleteFn({ data: { id } }),
+    mutationFn: () => deleteForm(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["forms"] });
       toast.success("Formulaire supprimé");

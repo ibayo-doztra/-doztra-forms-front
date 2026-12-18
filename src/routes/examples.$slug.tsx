@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -22,7 +21,7 @@ import { DoztraLogo } from "@/components/layout/DoztraLogo";
 import { FieldRenderer } from "@/components/public-form/FieldRenderer";
 import { FIELD_TYPE_META, isFieldVisible } from "@/lib/field-types";
 import { ensureUser } from "@/lib/api/use-auth";
-import { createFormFromTemplate } from "@/lib/forms.functions";
+import { createFormFromTemplate } from "@/lib/api/forms";
 import { getTemplate, type FormTemplate } from "@/lib/form-templates";
 
 export const Route = createFileRoute("/examples/$slug")({
@@ -122,12 +121,11 @@ function ExampleDetailPage() {
   const Icon = ICONS[template.iconName];
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const createFn = useServerFn(createFormFromTemplate);
   const [navigating, setNavigating] = useState(false);
   const [values, setValues] = useState<Record<string, unknown>>({});
 
   const mutation = useMutation({
-    mutationFn: () => createFn({ data: { slug: template.slug } }),
+    mutationFn: () => createFormFromTemplate(template.slug),
     onSuccess: ({ id }) => {
       setNavigating(true);
       navigate({ to: "/forms/$id/edit", params: { id } }).catch(() => setNavigating(false));
