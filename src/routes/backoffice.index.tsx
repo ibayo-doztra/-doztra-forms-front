@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { getPlatformStats } from "@/lib/backoffice.functions";
+import { getPlatformStats } from "@/lib/api/backoffice";
 
 export const Route = createFileRoute("/backoffice/")({
   component: BackofficeOverviewPage,
@@ -26,8 +25,7 @@ function StatCard({
 }
 
 function BackofficeOverviewPage() {
-  const fn = useServerFn(getPlatformStats);
-  const { data, isLoading } = useQuery({ queryKey: ["bo-stats"], queryFn: () => fn({}) });
+  const { data, isLoading } = useQuery({ queryKey: ["bo-stats"], queryFn: getPlatformStats });
 
   return (
     <div className="space-y-6">

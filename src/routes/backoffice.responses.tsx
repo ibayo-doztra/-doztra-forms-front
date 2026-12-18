@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { listAllResponses, deleteResponse } from "@/lib/backoffice.functions";
+import { listAllResponses, deleteResponse } from "@/lib/api/backoffice";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/backoffice/responses")({
@@ -11,14 +10,12 @@ export const Route = createFileRoute("/backoffice/responses")({
 
 function AllResponsesPage() {
   const qc = useQueryClient();
-  const listFn = useServerFn(listAllResponses);
-  const delFn = useServerFn(deleteResponse);
   const { data, isLoading } = useQuery({
     queryKey: ["bo-responses"],
-    queryFn: () => listFn({ data: {} }),
+    queryFn: listAllResponses,
   });
   const delMut = useMutation({
-    mutationFn: (id: string) => delFn({ data: { id } }),
+    mutationFn: deleteResponse,
     onSuccess: () => {
       toast.success("Réponse supprimée");
       qc.invalidateQueries({ queryKey: ["bo-responses"] });

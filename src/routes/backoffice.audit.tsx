@@ -1,17 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
-import { listAuditLogs } from "@/lib/backoffice.functions";
+import { listAuditLogs } from "@/lib/api/backoffice";
 
 export const Route = createFileRoute("/backoffice/audit")({
   component: AuditPage,
 });
 
 function AuditPage() {
-  const fn = useServerFn(listAuditLogs);
   const { data, isLoading } = useQuery({
     queryKey: ["bo-audit"],
-    queryFn: () => fn({ data: { limit: 200 } }),
+    queryFn: () => listAuditLogs({ limit: 200 }),
   });
 
   return (
