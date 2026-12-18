@@ -30,18 +30,6 @@ function uniqueEmail() {
   return `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
 }
 
-test("inscription depuis la page /auth", async ({ page }) => {
-  await open(page, "/auth");
-  await page.getByRole("tab", { name: "Inscription" }).click();
-  await page.locator("#name-signup").fill("Créateur E2E");
-  await page.locator("#email-signup").fill(uniqueEmail());
-  await page.locator("#pwd-signup").fill(PASSWORD);
-  await page.locator("#pwd-signup-confirm").fill(PASSWORD);
-  await page.getByRole("button", { name: "Créer mon compte" }).click();
-  await expect(page.getByText("Compte créé. Vérifiez votre boîte mail")).toBeVisible();
-  await expect(page).toHaveURL(/\/auth$/);
-});
-
 test("connexion, espace protégé, puis déconnexion", async ({ page, request }) => {
   const email = await createConfirmedAccount(page, request);
 
@@ -82,7 +70,9 @@ test("identifiants incorrects : message de l'API affiché", async ({ page }) => 
   await expect(page).toHaveURL(/\/auth$/);
 });
 
-test("lien de confirmation : à usage unique, puis connexion possible", async ({
+// Un seul compte pour tout le parcours d'inscription : l'API limite les inscriptions à 5 par
+// heure et par IP (E2-05), et tous les tests passent par la même IP derrière le relais.
+test("inscription, connexion refusée avant confirmation, lien à usage unique, puis connexion", async ({
   page,
   request,
 }) => {
@@ -95,6 +85,18 @@ test("lien de confirmation : à usage unique, puis connexion possible", async ({
   await page.locator("#pwd-signup-confirm").fill(PASSWORD);
   await page.getByRole("button", { name: "Créer mon compte" }).click();
   await expect(page.getByText("Compte créé. Vérifiez votre boîte mail")).toBeVisible();
+  await expect(page).toHaveURL(/\/auth$/);
+
+  // Adresse non confirmée : connexion refusée, sans session.
+  await page.getByRole("tab", { name: "Connexion" }).click();
+  await page.locator("#email-login").fill(email);
+  await page.locator("#pwd-login").fill(PASSWORD);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(
+    page.getByText("Votre adresse email n'est pas encore confirmée. Consultez votre boîte mail."),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/auth$/);
+  expect((await page.request.get("/api/v1/account/profile")).status()).toBe(401);
 
   const link = await waitForVerificationPath(request, email);
   await open(page, link);
@@ -143,4 +145,14 @@ test("lien invalide : renvoi d'un nouveau lien, qui fonctionne", async ({ page, 
   await expect(page.getByRole("heading", { name: "Lien invalide ou expiré" })).toBeVisible();
   await open(page, secondLink);
   await expect(page.getByRole("heading", { name: "Adresse email confirmée" })).toBeVisible();
+});
+
+test("Google sans identifiants côté API : retour sur /auth avec le message d'échec", async ({
+  page,
+}) => {
+  // En dev et en CI, l'API n'a pas d'identifiants Google : /auth?error=google_unavailable.
+  await open(page, "/auth");
+  await page.getByRole("button", { name: "Continuer avec Google" }).click();
+  await expect(page).toHaveURL(/\/auth\?error=google_unavailable$/);
+  await expect(page.getByText("Échec de la connexion Google")).toBeVisible();
 });
