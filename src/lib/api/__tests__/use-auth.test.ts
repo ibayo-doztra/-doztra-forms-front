@@ -15,6 +15,7 @@ const user = {
   createdAt: null,
   updatedAt: null,
   initials: "C",
+  roles: [] as ("superadmin" | "backoffice")[],
 };
 
 describe("session", () => {
