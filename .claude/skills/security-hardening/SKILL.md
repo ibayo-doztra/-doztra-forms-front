@@ -52,6 +52,15 @@ backoffice), noms de fichiers, `redirectUrl`, `webhookUrl`.
   `src/lib/sanitize-html.ts` (`b strong i em u s a p br ul ol li blockquote h2 h3 span` ;
   `href target rel` ; schémas `http`, `https`, `mailto`). Les deux listes changent dans le même
   commit. Au rendu serveur, le frontend retire toutes les balises (comportement existant).
+  En place (E3-09) : listes dans `app/data/rich_text_policy.ts` (fichier autonome, importé par
+  le frontend pour son test de parité) ; `HtmlSanitizer.clean()` appliqué par
+  `FormService.save` à la **description seulement** (seul champ saisi en HTML riche). Les
+  liens reçoivent `target="_blank" rel="noopener noreferrer nofollow"` ; un `href` d'un autre
+  schéma est retiré (le texte du lien reste). Assainissement idempotent (testé) : un
+  enregistrement automatique répété ne ré-échappe pas `&amp;`.
+  `settings.submission.confirmationMessage` est du **texte brut** (zone de texte, ≤ 2 000) :
+  jamais assaini en HTML (sinon `&` → `&amp;` → `&amp;amp;` à chaque autosave), toujours rendu
+  comme du texte.
 - Les réponses sont toujours rendues comme du **texte**, jamais comme du HTML.
 - URL saisies (`redirectUrl`, `webhookUrl`, liens) : `vine.string().url({ protocols: ['https', 'http'] })`.
   Refuser `javascript:`, `data:`, `vbscript:`. `redirectUrl` est une redirection ouverte assumée
@@ -121,6 +130,37 @@ supprime tout ce qui permet de **découvrir** des données.
   protection). L'indexation de `/f/:id` reste telle qu'aujourd'hui.
 - **Détection** : journaliser les 429 et les 404 répétés par IP (pino) ; `fail2ban` sur les
   journaux Nginx pour bannir les IP abusives (skill `hostinger-vps-deployment`).
+
+### Anti-robots de l'envoi d'une réponse (D19, E4-05)
+
+- `GET /public/forms/:id` renvoie `submissionToken` : l'heure d'ouverture, chiffrée par
+  `encryption` avec une purpose `form_submission:{formId}`. Un jeton ne vaut donc que pour son
+  formulaire.
+- Le `POST` renvoie `submissionToken` et un champ leurre `website`, invisible et toujours vide.
+  Les deux sont validés en `vine.any()` : la validation ne les refuse jamais, pour ne rien
+  révéler.
+- `SubmissionGuard.looksHuman` : leurre vide, jeton lisible et du bon formulaire, émis il y a
+  au moins 3 s. Sinon, **fausse réussite** : même 201 et même corps, sans insertion ni aucun
+  autre contrôle, et une ligne de journal. Seul un formulaire non publié répond encore 404.
+- Le jeton **n'expire pas** : un humain qui laisse la page ouverte ne doit pas perdre sa
+  réponse.
+- Le jeton est en revanche **à usage unique** : son aléa (`nonce`) est enregistré avec la
+  réponse (`responses.submission_nonce`, unique), et un jeton déjà consommé donne une fausse
+  réussite. Un envoi refusé (422, mot de passe faux) ne le consomme pas. Un robot doit donc
+  relire le formulaire avant chaque envoi, et tombe sous la limite de lecture (60/min).
+- Tests : `tests/functional/public/anti_bots.spec.ts` ; aide `asHuman(formId)` dans
+  `tests/helpers/public_form.ts` pour tout test qui envoie une réponse.
+
+### Adresse du visiteur derrière le site
+
+Les limites par IP utilisent `request.ip()`. L'en-tête `X-Forwarded-For` n'est cru que depuis
+`TRUSTED_PROXIES` (défaut `loopback`, `config/app.ts`).
+- Le relais `/api` et le **rendu serveur** de `/f/:formId` (appel direct à `API_URL`) transmettent
+  l'IP du visiteur : en-tête reçu du frontal, auquel s'ajoute l'adresse du pair. Chaque visiteur
+  garde ainsi son propre quota.
+- **Aucune exemption** pour l'adresse du site, qui ouvrirait un contournement du quota à un
+  robot.
+- Testé par `tests/functional/security/public_limits.spec.ts`.
 
 ## 6. Autres règles
 

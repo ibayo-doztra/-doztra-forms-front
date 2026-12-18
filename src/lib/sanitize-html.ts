@@ -1,6 +1,7 @@
 import DOMPurify from "dompurify";
 
-const ALLOWED_TAGS = [
+/** Balises autorisées ; même liste que `app/data/rich_text_policy.ts` de l'API (test de parité). */
+export const ALLOWED_TAGS = [
   "b",
   "strong",
   "i",
@@ -18,7 +19,7 @@ const ALLOWED_TAGS = [
   "h3",
   "span",
 ];
-const ALLOWED_ATTR = ["href", "target", "rel"];
+export const ALLOWED_ATTR = ["href", "target", "rel"];
 
 export function sanitizeHtml(html: string): string {
   if (!html) return "";

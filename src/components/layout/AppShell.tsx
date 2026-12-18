@@ -11,12 +11,10 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DoztraLogo } from "./DoztraLogo";
 import { Button } from "@/components/ui/button";
-import { createForm } from "@/lib/forms.functions";
-import { getBackofficeContext } from "@/lib/backoffice.functions";
+import { createForm } from "@/lib/api/forms";
 import { toast } from "sonner";
 import { signOut, useAuth } from "@/lib/api/use-auth";
 
@@ -26,7 +24,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const createFn = useServerFn(createForm);
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -58,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   const createMutation = useMutation({
-    mutationFn: () => createFn(),
+    mutationFn: createForm,
     onSuccess: ({ id }) => {
       toast.success("Formulaire créé");
       queryClient.invalidateQueries({ queryKey: ["forms"] });
@@ -82,16 +79,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/forms", label: "Formulaires", icon: FileText },
   ] as const;
 
-  const ctxFn = useServerFn(getBackofficeContext);
-  const { isAuthenticated: hasSession } = useAuth();
-  const { data: backofficeCtx } = useQuery({
-    queryKey: ["backoffice-context"],
-    queryFn: () => ctxFn({}),
-    retry: false,
-    staleTime: 5 * 60 * 1000,
-    enabled: hasSession,
-  });
-  const hasBackoffice = !!backofficeCtx;
+  // Lien du backoffice : le profil porte déjà les rôles (superadmin, backoffice) ; l'accès réel
+  // est contrôlé par l'API sur chaque route du backoffice.
+  const { user } = useAuth();
+  const hasBackoffice = (user?.roles.length ?? 0) > 0;
 
   const headerTitle = (() => {
     if (pathname.startsWith("/dashboard")) return "Tableau de bord";
