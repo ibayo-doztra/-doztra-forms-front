@@ -168,8 +168,9 @@ export function useAuth() {
 
 1. `vite.config.ts` : remplacer `@lovable.dev/vite-tanstack-config` par les plugins explicites
    (`tanstackStart`, `@vitejs/plugin-react`, `@tailwindcss/vite`, `vite-tsconfig-paths`), cible
-   de build Node. Suivre la doc TanStack Start de la version installée
-   (`@tanstack/react-start` 1.168.x) ; ne pas changer de version pendant la migration.
+   de build Node. Suivre la doc TanStack Start de la version installée. Migration terminée
+   (2026-12-18) : TanStack n'est plus figé (`@tanstack/react-start` 1.170.x,
+   `@tanstack/react-router` 1.171.x, PR #13) ; les montées de version passent par Dependabot.
 2. Retirer du `package.json` : `@lovable.dev/*`, `@supabase/supabase-js`, `drizzle-kit`,
    `drizzle-orm`, `postgres`. Scripts `prebuild*` / `clean:install` à revoir.
 3. `.env` : `API_URL` (adresse interne de l'API, lue côté serveur uniquement) ; pas de
